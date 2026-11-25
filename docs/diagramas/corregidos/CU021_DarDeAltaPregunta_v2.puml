@@ -1,0 +1,90 @@
+@startuml CU021_DarDeAltaPregunta_v2
+' v2: incorpora las correcciones de la etapa 5:
+'  - carga de competencias, factores y opciones de respuesta por medio de sus gestores y DAOs
+'  - items de la opcion con ponderacion y validacion de suma 10
+'  - loop de reintento tras error
+actor Consultor
+boundary ":UI - Alta de Pregunta" as UI
+control ":GestorCompetencias" as GComp
+control ":GestorFactores" as GFac
+control ":GestorOpcionesRespuesta" as GOpc
+control ":GestorPreguntas" as Gestor
+entity ":CompetenciaDAO" as CompDAO
+entity ":FactorDAO" as FactorDAO
+entity ":OpcionRespuestaDAO" as OpcDAO
+entity ":PreguntaDAO" as PregDAO
+
+autonumber
+activate UI
+UI -> GComp : listarCompetencias()
+activate GComp
+GComp -> CompDAO : listarActivas()
+CompDAO --> GComp : List<Competencia>
+GComp --> UI : List<CompetenciaDTO>
+deactivate GComp
+UI -> GOpc : listarOpciones()
+activate GOpc
+GOpc -> OpcDAO : listar()
+OpcDAO --> GOpc : List<OpcionRespuesta> (con sus ItemOpcion)
+GOpc --> UI : List<OpcionRespuestaDTO>
+deactivate GOpc
+UI --> Consultor : pantalla de alta (Competencia, Factor, Nombre,\nPregunta, Descripcion, Respuesta)\nbotones: Generar con IA / Aceptar / Cancelar
+
+Consultor -> UI : selecciona Competencia
+UI -> GFac : listarFactores(competencia)
+activate GFac
+GFac -> FactorDAO : buscar(competencia)
+FactorDAO --> GFac : List<Factor>
+GFac --> UI : List<FactorDTO>
+deactivate GFac
+
+Consultor -> UI : selecciona Opcion de Respuesta
+UI --> Consultor : grilla de items: Orden (solo lectura),\nDescripcion (solo lectura), Ponderacion (editable)
+
+loop hasta que el alta sea exitosa o el actor presione "Cancelar"
+  alt presiona "Cancelar" (1.A.2)
+    Consultor -> UI : "Cancelar"
+    UI --> Consultor : vuelve a CU020
+  else presiona "Aceptar"
+    Consultor -> UI : completa datos + ponderaciones y presiona "Aceptar"
+    UI -> Gestor : darAltaPregunta(datos: PreguntaAltaDTO)
+    activate Gestor
+    alt faltan datos (2.A)
+      Gestor --> UI : error "DatosIncompletos" + TODAS las omisiones
+    else algun campo excede su longitud (2.B)
+      Gestor --> UI : error "LongitudExcedida" + TODOS los campos
+    else ponderaciones invalidas
+      note right of Gestor : cada ponderacion >= 0 y\nla suma de los items = 10
+      Gestor --> UI : error "PonderacionInvalida"
+    else
+      Gestor -> PregDAO : existe(factor, nombre, texto)
+      PregDAO --> Gestor : {nombre: bool, texto: bool}
+      alt ya existe para esa competencia y factor (2.C)
+        Gestor --> UI : error "PreguntaExistente" (indica que validacion fallo)
+      else
+        create ":Pregunta" as P
+        Gestor -> P : new(nombre, texto, descripcion, factor, opcionRespuesta)
+        loop por cada item de la opcion
+          create ":PonderacionOpcion" as PO
+          Gestor -> PO : new(itemOpcion, ponderacion)
+        end
+        Gestor -> PregDAO : insertar(pregunta)
+        PregDAO --> Gestor : ok
+        Gestor --> UI : PreguntaDetalleDTO
+      end
+    end
+    deactivate Gestor
+    alt hubo error
+      UI --> Consultor : muestra el error sin tapar campos ni botones\n(vuelve al paso 2 conservando los datos)
+    else alta exitosa
+      UI --> Consultor : "La Pregunta <Nombre> se ha creado correctamente\n¿Desea cargar otra?" [SI] [NO]
+      alt SI (5.A)
+        UI --> Consultor : limpia el formulario (vuelve al paso 1)
+      else NO
+        UI --> Consultor : el CU termina (vuelve a CU020)
+      end
+    end
+  end
+end
+deactivate UI
+@enduml

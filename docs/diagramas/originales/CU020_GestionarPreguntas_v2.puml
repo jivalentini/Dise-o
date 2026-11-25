@@ -1,0 +1,50 @@
+@startuml CU020_GestionarPreguntas
+actor Consultor
+boundary ":UI - Gestionar Preguntas" as UI
+control ":GestorPreguntas" as Gestor
+entity ":PreguntaDAO" as DAO
+
+autonumber
+
+Consultor -> UI : solicita Gestionar Preguntas
+activate UI
+UI --> Consultor : mostrar pantalla vacia para ingresar\nfiltros (Competencia, Factor, Nombre)
+
+alt presiona boton "Nuevo" sin buscar
+  Consultor -> UI : presiona boton "Nuevo"
+  UI -> UI : navegar a CU021 - Dar de alta Pregunta
+  note right: ver diagrama de secuencia de CU021
+  UI --> Consultor : actualiza grilla\ny continua en el paso de busqueda
+
+else ingresa filtros y presiona "Buscar"
+  Consultor -> UI : ingresa criterios de busqueda y presiona "Buscar"
+  UI -> Gestor : buscarPregunta(criterios: PreguntaCriteriosDTO)
+  activate Gestor
+  Gestor -> DAO : buscar(criterios)
+  activate DAO
+  DAO --> Gestor : listaPreguntas: List<Pregunta>
+  deactivate DAO
+  Gestor --> UI : listaPreguntasDTO: List<PreguntaDTO>
+  deactivate Gestor
+  UI --> Consultor : mostrarListaPreguntas(listaPreguntasDTO)
+
+  alt selecciona una pregunta de la lista
+    Consultor -> UI : selecciona una pregunta
+
+    alt presiona "Modificar"
+      Consultor -> UI : presiona boton "Modificar"
+      UI -> UI : navegar a CU022 - Modificar Pregunta
+      note right: ver diagrama de secuencia de CU022
+      UI --> Consultor : actualiza grilla
+
+    else presiona "Eliminar"
+      Consultor -> UI : presiona boton "Eliminar"
+      UI -> UI : navegar a CU023 - Dar de baja Pregunta
+      note right: ver diagrama de secuencia de CU023
+      UI --> Consultor : actualiza grilla
+    end
+  end
+end
+
+deactivate UI
+@enduml

@@ -1,0 +1,60 @@
+@startuml CU020_GestionarPreguntas_v3
+' v3: incorpora las correcciones de la etapa 5 (loop / Salir y error sin criterios)
+actor Consultor
+boundary ":UI - Gestionar Preguntas" as UI
+control ":GestorPreguntas" as Gestor
+entity ":PreguntaDAO" as DAO
+
+autonumber
+Consultor -> UI : selecciona del menu la opcion "Preguntas"
+activate UI
+UI --> Consultor : muestra pantalla en blanco con criterios\n(Competencia, Factor, Nombre de Pregunta)\nbotones: Buscar / Nuevo / Salir
+
+loop hasta que el actor presione "Salir"
+  alt presiona "Nuevo" (3.A)
+    Consultor -> UI : presiona "Nuevo"
+    UI -> UI : invoca CU021 - Dar de alta Pregunta
+    note right: ver CU021_DarDeAltaPregunta_v2
+    UI -> Gestor : buscarPregunta(ultimosCriterios)
+    note right: actualiza la grilla (3.A.2)\nsi ya habia una busqueda previa
+
+  else presiona "Buscar"
+    Consultor -> UI : ingresa criterios y presiona "Buscar"
+    alt no ingreso ningun criterio
+      UI --> Consultor : mensaje "Debe ingresar al menos un criterio\nde busqueda" (vuelve al paso 3)
+    else ingreso al menos un criterio
+      UI -> Gestor : buscarPregunta(criterios: PreguntaCriteriosDTO)
+      activate Gestor
+      alt criterios vacios (validacion de negocio)
+        Gestor --> UI : error "CriteriosVacios"
+      else
+        Gestor -> DAO : buscar(criterios)
+        activate DAO
+        note right of DAO : criterio "contiene" sobre el nombre;\nsolo preguntas activas (sin baja logica)
+        DAO --> Gestor : List<Pregunta>
+        deactivate DAO
+        Gestor --> UI : List<PreguntaDTO> (competencia, factor, pregunta)
+      end
+      deactivate Gestor
+      UI --> Consultor : muestra la grilla de preguntas
+    end
+
+  else selecciona una pregunta y presiona "Modificar" (5.A)
+    Consultor -> UI : selecciona pregunta + "Modificar"
+    UI -> UI : invoca CU022 - Modificar Pregunta
+    UI -> Gestor : buscarPregunta(ultimosCriterios)
+    note right: actualiza la grilla (5.A.2)
+
+  else selecciona una pregunta y presiona "Eliminar" (5.B)
+    Consultor -> UI : selecciona pregunta + "Eliminar"
+    UI -> UI : invoca CU023 - Dar de baja Pregunta
+    note right: ver CU023_DarDeBajaPregunta_v2
+    UI -> Gestor : buscarPregunta(ultimosCriterios)
+    note right: actualiza la grilla (5.B.2)
+  end
+end
+
+Consultor -> UI : presiona "Salir"
+UI --> Consultor : vuelve a la pantalla principal. El CU termina.
+deactivate UI
+@enduml

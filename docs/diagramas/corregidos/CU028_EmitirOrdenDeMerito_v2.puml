@@ -1,0 +1,133 @@
+@startuml CU028_EmitirOrdenDeMerito_v2
+' v2: la interfaz obtiene las evaluaciones a traves de GestorEvaluaciones (no accede al DAO)
+actor Consultor
+boundary ":UI - Orden de Merito" as UI
+control ":GestorPuestos" as GestorPuesto
+control ":GestorEvaluaciones" as GestorEval
+entity ":PuestoDAO" as PuestoDAO
+entity ":EvaluacionDAO" as EvaluacionDAO
+entity ":CuestionarioDAO" as CuestDAO
+
+autonumber
+
+Consultor -> UI : selecciona del menu la opcion\n"Orden de Meritos"
+activate UI
+UI --> Consultor : muestra pantalla en blanco con\ncriterios de busqueda (Codigo,\nNombre del Puesto, Empresa)\nbotones: Buscar / Cancelar
+
+alt actor presiona "Cancelar" (Flujo 2.A)
+  Consultor -> UI : presiona "Cancelar"
+  UI --> Consultor : el CU termina
+
+else actor ingresa al menos un criterio y presiona "Buscar"
+  Consultor -> UI : ingresa criterios y presiona "Buscar"
+
+  UI -> GestorPuesto : buscarPuestoConResumen(criterios: PuestoCriteriosDTO)
+  activate GestorPuesto
+  GestorPuesto -> PuestoDAO : buscar(criterios)
+  activate PuestoDAO
+  PuestoDAO --> GestorPuesto : listaPuestos: List<Puesto>
+  deactivate PuestoDAO
+
+  loop por cada puesto encontrado
+    GestorPuesto -> EvaluacionDAO : contarCandidatos(puesto)
+    activate EvaluacionDAO
+    EvaluacionDAO --> GestorPuesto : cantidadCandidatos: int
+    deactivate EvaluacionDAO
+    GestorPuesto -> CuestDAO : contarCompletosPorPuesto(puesto)
+    activate CuestDAO
+    CuestDAO --> GestorPuesto : cantidadEvaluacionesCompletas: int
+    deactivate CuestDAO
+  end
+
+  GestorPuesto --> UI : List<PuestoResumenDTO>\n(codigo, nombrePuesto, empresa,\ncantidadCandidatos, cantidadEvaluacionesCompletas)
+  deactivate GestorPuesto
+  UI --> Consultor : muestra la grilla de puestos encontrados
+
+  Consultor -> UI : se posiciona en un puesto y presiona\n"Emitir el orden de merito"
+
+  UI -> GestorEval : obtenerEvaluacionesPuesto(puesto: Puesto)
+  activate GestorEval
+  GestorEval -> EvaluacionDAO : buscarPorPuesto(puesto)
+  activate EvaluacionDAO
+  EvaluacionDAO --> GestorEval : listaEvaluaciones: List<Evaluacion>
+  deactivate EvaluacionDAO
+  GestorEval --> UI : List<EvaluacionDTO>
+  deactivate GestorEval
+
+  alt el puesto no posee evaluaciones (Flujo 6.A)
+    UI --> Consultor : muestra mensaje "el puesto no posee\nevaluaciones" y vuelve a la grilla de puestos
+
+  else el puesto posee evaluaciones
+    UI --> Consultor : solicita seleccionar evaluacion/es\no la opcion TODAS
+
+    Consultor -> UI : selecciona evaluacion/es (o TODAS)\ny confirma
+
+    UI -> GestorEval : generarOrdenMerito(puesto: Puesto,\nevaluaciones: List<Evaluacion>)
+    activate GestorEval
+
+    GestorEval -> CuestDAO : buscarCompletosPorEvaluaciones(evaluaciones)
+    activate CuestDAO
+    CuestDAO --> GestorEval : listaCompletos: List<Cuestionario>
+    deactivate CuestDAO
+
+    GestorEval -> CuestDAO : buscarNoCompletosPorEvaluaciones(evaluaciones)
+    activate CuestDAO
+    CuestDAO --> GestorEval : listaNoCompletos: List<Cuestionario>\n(Incompleto / Sin Contestar / En Proceso)
+    deactivate CuestDAO
+
+    GestorEval -> PuestoDAO : obtenerCaracteristicas(puesto)
+    activate PuestoDAO
+    PuestoDAO --> GestorEval : List<CaracteristicaPuesto>\n(ponderacionMinimaRequerida por Competencia)
+    deactivate PuestoDAO
+
+    loop por cada cuestionario completo
+      GestorEval -> CuestDAO : obtenerPuntajesCompetencia(cuestionario)
+      activate CuestDAO
+      CuestDAO --> GestorEval : List<PuntajeCompetenciaLogrado>
+      deactivate CuestDAO
+
+      GestorEval -> GestorEval : compara cada puntaje logrado contra\nla ponderacionMinimaRequerida de su\nCompetencia -> superaMinimos: boolean
+
+      GestorEval -> GestorEval : calcula puntajeTotal del candidato\n(promedio de los puntajes de Competencia)
+
+      create ":ItemOrdenMeritoDTO" as Item
+      GestorEval -> Item : new(candidato, puntajeTotal, superaMinimos,\nestadoCuestionario = "Completo",\nfechaInicio, fechaFin, cantidadAccesos)
+    end
+
+    GestorEval -> GestorEval : separa en: candidatos que superan minimos\n(ordenados desc. por puntajeTotal), candidatos\nque no superan minimos, y agrupa el resto por\nestado de cuestionario (Observacion 2)
+
+    loop por cada cuestionario no completo
+      create ":ItemOrdenMeritoDTO" as ItemNC
+      GestorEval -> ItemNC : new(candidato, estadoCuestionario,\nfechaInicio, ultimoIngreso, cantidadAccesos)
+      note right of ItemNC
+        no se incluye puntajeTotal:
+        el cuestionario no esta Completo
+        (Observacion 1)
+      end note
+    end
+
+    GestorEval --> UI : ordenDeMeritoDTO: OrdenDeMeritoDTO
+    deactivate GestorEval
+    note right of GestorEval
+      El Orden de Merito se arma en memoria
+      a partir de datos ya persistidos
+      (Cuestionario, PuntajeCompetenciaLogrado,
+      CaracteristicaPuesto) y NO se guarda como
+      entidad propia, segun lo indicado por la
+      catedra en la devolucion de la etapa 4.
+    end note
+
+    UI --> Consultor : muestra el listado del orden de merito
+
+    alt Consultor presiona "Imprimir"
+      Consultor -> UI : selecciona "Imprimir"
+      UI -> UI : envia el listado a la impresora
+      UI --> Consultor : el CU termina
+    else Consultor no imprime
+      UI --> Consultor : el CU termina
+    end
+  end
+end
+
+deactivate UI
+@enduml

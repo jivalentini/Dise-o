@@ -1,0 +1,44 @@
+@startuml CU023_DarDeBajaPregunta
+actor Consultor
+boundary ":UI - Dar de baja Pregunta" as UI
+control ":GestorPreguntas" as Gestor
+entity ":PreguntaDAO" as PreguntaDAO
+entity ":RegistroAuditoriaDAO" as AuditoriaDAO
+
+autonumber
+
+Consultor -> UI : presiona boton "Eliminar" sobre una pregunta
+activate UI
+UI --> Consultor : mostrarMensajeConfirmacion(\n"Los datos de la pregunta <Nombre Pregunta> seran eliminados",\nbotones: [ELIMINAR, CANCELAR])
+
+alt presiona "CANCELAR"
+  Consultor -> UI : presiona boton "CANCELAR"
+  UI --> Consultor : regresa a la pantalla anterior / cierra ventana
+
+else presiona "ELIMINAR"
+  Consultor -> UI : presiona boton "ELIMINAR"
+  UI -> Gestor : darBajaPregunta(pregunta: Pregunta)
+  activate Gestor
+
+  Gestor -> PreguntaDAO : eliminar(pregunta)
+  activate PreguntaDAO
+  note right of PreguntaDAO : baja logica (no se borra el registro)
+  PreguntaDAO --> Gestor : ok
+  deactivate PreguntaDAO
+
+  create ":RegistroAuditoria" as Registro
+  Gestor -> Registro : new(fecha, hora, usuario, "BAJA_PREGUNTA",\n"Pregunta", pregunta.id)
+  Gestor -> AuditoriaDAO : insertar(registroAuditoria)
+  activate AuditoriaDAO
+  AuditoriaDAO --> Gestor : ok
+  deactivate AuditoriaDAO
+
+  Gestor --> UI : ok
+  deactivate Gestor
+  UI --> Consultor : mostrarCartel("Los datos de la pregunta\n<Nombre Pregunta> han sido eliminados del sistema")
+  Consultor -> UI : presiona cualquier tecla
+  UI --> Consultor : finaliza caso de uso (retorna a CU020)
+end
+
+deactivate UI
+@enduml

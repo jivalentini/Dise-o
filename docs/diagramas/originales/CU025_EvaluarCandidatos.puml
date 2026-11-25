@@ -1,0 +1,133 @@
+@startuml CU025_EvaluarCandidatos
+actor Consultor
+boundary ":InterfazEvaluarCandidatos" as UI
+control ":GestorCandidatos" as GestorCand
+control ":GestorPuestos" as GestorPuesto
+control ":GestorEvaluaciones" as GestorEval
+entity ":CandidatoDAO" as CandidatoDAO
+entity ":PuestoDAO" as PuestoDAO
+entity ":CuestionarioDAO" as CuestionarioDAO
+entity ":FactorDAO" as FactorDAO
+entity ":EvaluacionDAO" as EvaluacionDAO
+
+autonumber
+
+Consultor -> UI : seleccionar opcion "Evaluar Candidatos"
+activate UI
+UI --> Consultor : muestra busqueda de candidatos\n(Apellido, Nombre, Nro Candidato)
+
+Consultor -> UI : completar filtros
+UI -> GestorCand : buscarCandidato(criterios: CandidatoCriteriosDTO)
+activate GestorCand
+GestorCand -> CandidatoDAO : buscar(criterios)
+activate CandidatoDAO
+CandidatoDAO --> GestorCand : List<Candidato>
+deactivate CandidatoDAO
+GestorCand --> UI : List<CandidatoDTO>
+deactivate GestorCand
+UI --> Consultor : muestra grilla de candidatos
+
+Consultor -> UI : seleccionar candidatos + "Agregar"
+UI --> Consultor : agrega a grilla "Candidatos a evaluar"
+note right of UI
+  "Quitar" solo actualiza la grilla en memoria,
+  no requiere llamada al Gestor
+end note
+
+Consultor -> UI : presiona "Siguiente"
+
+alt algun candidato ya tiene cuestionario activo o en proceso
+  loop por cada candidato seleccionado
+    UI -> GestorEval : tieneCuestionarioActivo(candidato: Candidato)
+    activate GestorEval
+    GestorEval -> CuestionarioDAO : obtenerActivoOEnProceso(candidato)
+    activate CuestionarioDAO
+    CuestionarioDAO --> GestorEval : Cuestionario / null
+    deactivate CuestionarioDAO
+    GestorEval --> UI : boolean
+    deactivate GestorEval
+  end
+  UI --> Consultor : muestra mensaje con los candidatos\nque no pueden evaluarse nuevamente
+  UI --> Consultor : vuelve a la seleccion de candidatos
+else ningun candidato tiene cuestionario activo
+  UI --> Consultor : muestra pantalla "Evaluacion de Candidatos"
+
+  Consultor -> UI : selecciona Puesto/Funcion
+  UI -> GestorPuesto : buscarPuesto(criterios: PuestoCriteriosDTO)
+  activate GestorPuesto
+  GestorPuesto -> PuestoDAO : buscar(criterios)
+  activate PuestoDAO
+  PuestoDAO --> GestorPuesto : List<Puesto>
+  deactivate PuestoDAO
+  GestorPuesto --> UI : List<PuestoDTO>\n(incluye CaracteristicaPuestoDTO: competencias + ponderacion)
+  deactivate GestorPuesto
+  UI --> Consultor : muestra competencias requeridas y ponderacion
+
+  UI -> GestorEval : List<CompetenciaDTO> validarCompetenciasEvaluables(puesto: Puesto)
+  activate GestorEval
+  loop por cada competencia del puesto
+    GestorEval -> FactorDAO : buscar(criterios: FactorCriteriosDTO)
+    activate FactorDAO
+    FactorDAO --> GestorEval : List<Factor>
+    deactivate FactorDAO
+    note right of GestorEval
+      por cada factor verifica que tenga
+      al menos 2 preguntas cargadas
+      (via PreguntaDAO.buscar)
+    end note
+  end
+  GestorEval --> UI : List<CompetenciaDTO> noEvaluables
+  deactivate GestorEval
+
+  alt existen competencias no evaluables
+    UI --> Consultor : muestra nombres de competencias no evaluables
+    Consultor -> UI : Aceptar
+    UI --> Consultor : el CU finaliza, vuelve a pantalla principal
+  else todas las competencias son evaluables
+    Consultor -> UI : presiona "Siguiente"
+    UI --> Consultor : muestra lista de candidatos a evaluar\n(Apellido, Nombre, Tipo/Nro Documento, Clave)
+
+    Consultor -> UI : presiona "Finalizar"
+    UI -> GestorEval : crearEvaluacion(puesto: Puesto, listaCandidatos: List<Candidato>)
+    activate GestorEval
+
+    create ":Evaluacion" as Eval
+    GestorEval -> Eval : new(fechaCreacion = hoy, estado = "Activa")
+    GestorEval -> EvaluacionDAO : insertar(evaluacion)
+    activate EvaluacionDAO
+    EvaluacionDAO --> GestorEval : ok
+    deactivate EvaluacionDAO
+
+    loop por cada candidato en listaCandidatos
+      GestorEval -> GestorEval : generarClaveAleatoria() : String
+      create ":Cuestionario" as Cuest
+      GestorEval -> Cuest : new(claveIngreso, estado = "Activo",\nevaluacion, candidato)
+      GestorEval -> CuestionarioDAO : insertar(cuestionario)
+      activate CuestionarioDAO
+      CuestionarioDAO --> GestorEval : ok
+      deactivate CuestionarioDAO
+    end
+
+    GestorEval --> UI : ok
+    deactivate GestorEval
+    UI --> Consultor : pregunta si desea exportar\ncandidatos + claves a Excel
+
+    alt actor elige exportar a Excel
+      Consultor -> UI : "SI"
+      UI -> GestorEval : exportarClaves(evaluacion: Evaluacion)
+      activate GestorEval
+      GestorEval --> UI : List<CandidatoClaveDTO>
+      deactivate GestorEval
+      UI --> Consultor : solicita carpeta destino
+      Consultor -> UI : selecciona carpeta + "Guardar"
+      UI -> UI : genera archivo .xls
+      UI --> Consultor : archivo guardado, el CU finaliza
+    else actor elige no exportar
+      Consultor -> UI : "NO"
+      UI --> Consultor : el CU finaliza
+    end
+  end
+end
+
+deactivate UI
+@enduml

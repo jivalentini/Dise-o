@@ -1,0 +1,68 @@
+@startuml DiagramaDespliegue
+skinparam linetype ortho
+skinparam nodesep 60
+skinparam ranksep 60
+title Diagrama de Despliegue - Gestion de Evaluaciones de Perfiles
+
+node "PC Cliente - Consultor" as clienteConsultor <<device>> {
+  artifact "Navegador Web" as navConsultor
+}
+
+node "PC Cliente - Candidato" as clienteCandidato <<device>> {
+  artifact "Navegador Web" as navCandidato
+  note bottom of navCandidato
+    Acceso "via web" para completar
+    el cuestionario (CU026), segun
+    el enunciado. Tambien puede
+    asistir a las oficinas de la
+    consultora y usar un PC del
+    mismo tipo "PC Cliente".
+  end note
+}
+
+node "Servidor de Aplicacion" as appServer <<server>> {
+  artifact "App Gestion de Evaluaciones" as app {
+    component "Capa de Interfaz\n(paginas / controladores web)" as capaUI
+    component "Capa de Negocio\n(Gestores)" as capaNegocio
+    component "Capa de Datos\n(DAOs)" as capaDatos
+    capaUI -down-> capaNegocio
+    capaNegocio -down-> capaDatos
+  }
+}
+
+node "Servidor de Base de Datos" as dbServer <<server>> {
+  database "BD Gestion de Evaluaciones\n(Puestos, Candidatos, Preguntas,\nCuestionarios, Puntajes, Auditoria)" as db
+}
+
+node "Servidor LDAP de la organizacion" as ldapServer <<external>> {
+  artifact "Directorio LDAP" as ldap
+}
+
+node "Servicio de IA (GenAI)" as iaServer <<external>> {
+  artifact "API de Generacion\n(Preguntas CU021/033,\nPuestos CU009)" as iaApi
+}
+
+node "Sistema de Gestion de\nCandidatos y CV" as crmServer <<external>> {
+  artifact "API de Importacion /\nExportacion de Candidatos" as crmApi
+}
+
+node "Impresora" as printer <<device>>
+
+clienteConsultor -down-> appServer : HTTPS
+clienteCandidato -down-> appServer : HTTPS
+appServer -down-> dbServer : JDBC (TCP/IP)
+appServer -right-> ldapServer : LDAP / LDAPS\n(puertos 389 / 636)
+appServer -right-> iaServer : HTTPS / REST (JSON)
+appServer -left-> crmServer : HTTPS / REST\n(importacion CU006 /\nexportacion CU007)
+appServer ..> printer : Spool de impresion (IPP)\n(listado orden de merito, CU028)
+
+note right of appServer
+  Arquitectura cliente-servidor en 3 capas,
+  alojadas en un unico servidor de aplicacion:
+  Interfaz, Negocio (Gestores) y Datos (DAOs).
+  El cliente es "thin" (solo navegador), acorde
+  a que el enunciado habilita completar el
+  cuestionario "via web".
+end note
+
+@enduml

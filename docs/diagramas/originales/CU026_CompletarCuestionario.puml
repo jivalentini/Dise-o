@@ -1,0 +1,186 @@
+@startuml CU026_CompletarCuestionario
+actor Candidato
+boundary ":UI - Cuestionario" as UI
+control ":GestorEvaluaciones" as Gestor
+entity ":CuestionarioDAO" as CuestDAO
+entity ":PreguntaDAO" as PreguntaDAO
+entity ":RepositorioConfiguracionDAO" as ConfigDAO
+
+autonumber
+
+Candidato -> UI : solicita completar el cuestionario\n(ya autenticado, CU001)
+activate UI
+
+UI -> Gestor : obtenerCuestionarioParaCompletar(candidato: Candidato)
+activate Gestor
+Gestor -> CuestDAO : obtenerActivoOEnProceso(candidato)
+activate CuestDAO
+CuestDAO --> Gestor : cuestionario: Cuestionario
+deactivate CuestDAO
+
+Gestor -> ConfigDAO : obtenerParametros()
+activate ConfigDAO
+ConfigDAO --> Gestor : config: ConfiguracionDTO\n(tiempoMaximoActivo, tiempoMaximoCuestionario,\ncantidadMaximaAccesos, cantidadPreguntasPorBloque,\ninstrucciones)
+deactivate ConfigDAO
+
+alt cuestionario.estado == "Activo" (nunca ingresado)
+
+  alt ahora - cuestionario.fechaCreacion > config.tiempoMaximoActivo (Flujo 1.B)
+    Gestor -> CuestDAO : actualizarEstado(cuestionario, "Sin Contestar")
+    activate CuestDAO
+    CuestDAO --> Gestor : ok
+    deactivate CuestDAO
+    Gestor --> UI : error "TiempoActivoSuperado"
+    deactivate Gestor
+    UI --> Candidato : avisa que el cuestionario paso\na estado "Sin Contestar". El CU finaliza.
+
+  else dentro del tiempo permitido
+    Gestor --> UI : cuestionario, config
+    deactivate Gestor
+    UI --> Candidato : muestra pantalla "Cuestionario - Instrucciones"\n(config.instrucciones) + botones Aceptar/Cancelar
+
+    alt actor presiona "Cancelar" (Flujo 2.A)
+      Candidato -> UI : presiona "Cancelar"
+      UI --> Candidato : el CU termina
+
+    else actor presiona "Aceptar"
+      Candidato -> UI : lee las instrucciones y presiona "Aceptar"
+
+      UI -> Gestor : armarCuestionario(cuestionario: Cuestionario)
+      activate Gestor
+
+      loop por cada Competencia del Puesto asociado a la Evaluacion
+        loop por cada Factor de la Competencia
+          Gestor -> PreguntaDAO : buscar(factor)
+          activate PreguntaDAO
+          PreguntaDAO --> Gestor : listaPreguntasDelFactor: List<Pregunta>
+          deactivate PreguntaDAO
+
+          alt el factor tiene al menos 2 preguntas cargadas
+            Gestor -> Gestor : selecciona 2 preguntas al azar\ndel factor (Observacion 1)
+          else el factor no tiene suficientes preguntas
+            note right of Gestor: esa Competencia queda excluida\nde la evaluacion (ya validado en CU025)
+          end
+        end
+      end
+
+      Gestor -> Gestor : mezcla aleatoriamente todas las\npreguntas seleccionadas y las agrupa\nen bloques de a config.cantidadPreguntasPorBloque
+
+      loop por cada bloque armado
+        create ":BloqueCuestionario" as Bloque
+        Gestor -> Bloque : new(nroBloque, estado = "Pendiente")
+        loop por cada pregunta del bloque
+          create ":RespuestaCandidato" as Resp
+          Gestor -> Resp : new(pregunta, itemOpcionSeleccionado = null)
+        end
+      end
+
+      Gestor -> CuestDAO : guardarEstructura(cuestionario,\nlistaBloques, fechaInicio = ahora)
+      activate CuestDAO
+      note right of CuestDAO
+        persiste los BloqueCuestionario y las
+        RespuestaCandidato (placeholders) en
+        cascada con el Cuestionario
+      end note
+      CuestDAO --> Gestor : ok
+      deactivate CuestDAO
+
+      Gestor -> CuestDAO : actualizarEstado(cuestionario, "En Proceso")
+      activate CuestDAO
+      CuestDAO --> Gestor : ok
+      deactivate CuestDAO
+
+      Gestor --> UI : primerBloque: BloqueDTO
+      deactivate Gestor
+    end
+  end
+
+else cuestionario.estado == "En Proceso" (Flujo 1.C, ya habia ingresado)
+
+  alt ahora - cuestionario.fechaInicio > config.tiempoMaximoCuestionario (Flujo 1.A)
+    Gestor -> CuestDAO : actualizarEstado(cuestionario, "Incompleto")
+    activate CuestDAO
+    CuestDAO --> Gestor : ok
+    deactivate CuestDAO
+    Gestor --> UI : error "TiempoMaximoSuperado"
+    deactivate Gestor
+    UI --> Candidato : avisa que el cuestionario paso a\nestado "Incompleto". El CU finaliza.
+
+  else dentro del tiempo permitido
+    Gestor -> CuestDAO : obtenerBloquePendiente(cuestionario)
+    activate CuestDAO
+    CuestDAO --> Gestor : bloquePendiente: BloqueDTO
+    deactivate CuestDAO
+    Gestor --> UI : bloquePendiente
+    deactivate Gestor
+    note right of UI: el CU continua directamente\nen el paso 5 (wizard), sin\nmostrar la pantalla de instrucciones
+  end
+end
+
+UI --> Candidato : muestra el wizard "Cuestionario"\nposicionado en el bloque pendiente
+
+loop hasta completar todos los bloques
+  Candidato -> UI : contesta todas las preguntas del bloque\ny presiona "Siguiente" (o "Finalizar")
+
+  UI -> Gestor : registrarRespuestaBloque(bloque: BloqueRespuestasDTO)
+  activate Gestor
+
+  alt no respondio todas las preguntas del bloque (Flujo 6.A)
+    Gestor --> UI : error "PreguntasSinResponder"
+    UI --> Candidato : muestra error indicando que preguntas\nno fueron respondidas (mantiene lo ya\ncontestado y vuelve al paso 5)
+
+  else respondio todas las preguntas del bloque
+    Gestor -> CuestDAO : guardarBloqueRespuestas(cuestionario,\nbloque, List<RespuestaDTO>)
+    activate CuestDAO
+    note right of CuestDAO
+      actualiza cada RespuestaCandidato con el
+      itemOpcion seleccionado y marca el
+      BloqueCuestionario como "Respondido"
+    end note
+    CuestDAO --> Gestor : ok
+    deactivate CuestDAO
+
+    alt existen mas bloques sin responder (Flujo 8.A)
+      Gestor --> UI : siguienteBloque: BloqueDTO
+      UI --> Candidato : presenta la siguiente pantalla\ndel wizard con el nuevo bloque
+
+    else es el ultimo bloque del cuestionario
+      Gestor -> Gestor : calcularResultadosCuestionario(cuestionario)
+      note right of Gestor
+        Algoritmo (Observacion 3):
+        por cada Competencia, por cada Factor,
+        suma las ponderaciones de las opciones
+        seleccionadas en las preguntas de ese
+        factor y la divide por 2 (PuntajeFactorLogrado).
+        Luego promedia los totales de los factores
+        de la competencia (PuntajeCompetenciaLogrado).
+      end note
+
+      loop por cada Competencia evaluada
+        loop por cada Factor de la Competencia
+          create ":PuntajeFactorLogrado" as PF
+          Gestor -> PF : new(totalFactor)
+        end
+        create ":PuntajeCompetenciaLogrado" as PC
+        Gestor -> PC : new(promedioCompetencia)
+      end
+
+      Gestor -> CuestDAO : guardarResultados(cuestionario,\nList<PuntajeFactorLogrado>,\nList<PuntajeCompetenciaLogrado>)
+      activate CuestDAO
+      CuestDAO --> Gestor : ok
+      deactivate CuestDAO
+
+      Gestor -> CuestDAO : actualizarEstado(cuestionario, "Completo")
+      activate CuestDAO
+      CuestDAO --> Gestor : ok
+      deactivate CuestDAO
+
+      Gestor --> UI : ok
+      deactivate Gestor
+      UI --> Candidato : "El Cuestionario ha sido completado\ncon exito". El CU termina.
+    end
+  end
+end
+
+deactivate UI
+@enduml
