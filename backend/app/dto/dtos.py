@@ -121,6 +121,7 @@ class CandidatoDTO(DTO):
     nombre: str
     tipo_documento: str
     nro_documento: str
+    email: str | None = None
 
 
 class PuestoCriteriosDTO(DTO):
@@ -143,6 +144,7 @@ class PuestoDTO(DTO):
     codigo: str
     nombre: str
     empresa: str
+    descripcion: str | None = None
     caracteristicas: list[CaracteristicaPuestoDTO] = []
 
 

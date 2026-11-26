@@ -36,16 +36,16 @@ Partiendo de los datos de ejemplo recién cargados (`python -m app.seed --reinic
 | 5 | CU021 | Nombre "ÍNDICES" en BASES DE DATOS | "Ya existen en la competencia…" (Nombre de la pregunta) |
 | 6 | CU021 | Ponderaciones 3 + 3 en VERDADERO / FALSO | "Las ponderaciones deben sumar 10 (suman 6)." |
 | 7 | CU021 | Alta correcta → NO | Vuelve a CU020 y la grilla se actualiza |
-| 8 | CU023 | Seleccionar → Eliminar → CANCELAR | La pregunta sigue en la grilla |
-| 9 | CU023 | Seleccionar → Eliminar → ELIMINAR → tecla | Desaparece de la grilla; queda el registro en `registro_auditoria` |
-| 10 | CU025 | Agregar GÓMEZ → Siguiente | GÓMEZ tiene un cuestionario activo y no puede evaluarse |
-| 11 | CU025 | Agregar sin marcar ningún candidato | "Debe seleccionar uno o más candidatos." |
-| 12 | CU025 | Puesto LÍDER DE PROYECTOS IT | Competencia no evaluable: LIDERAZGO → Aceptar → menú |
-| 13 | CU025 | Siguiente sin puesto | "Debe seleccionar una función o puesto." |
-| 14 | CU025 | RUIZ + BENÍTEZ en ANALISTA QA → Finalizar → SI → Cancelar en el selector | Vuelve a preguntar si desea exportar (16.A) |
+| 8 | CU023 | Eliminar (en la fila) → Cancelar | La pregunta sigue en la grilla |
+| 9 | CU023 | Eliminar (en la fila) → Eliminar → cualquier tecla | Desaparece de la grilla; queda el registro en `registro_auditoria` |
+| 10 | CU025 | Puesto ANALISTA QA + marcar GÓMEZ → Evaluar | GÓMEZ tiene un cuestionario activo y no puede evaluarse |
+| 11 | CU025 | Evaluar sin puesto ni candidatos | ERROR: "Debe seleccionar un puesto / función." y "Debe seleccionar al menos un candidato para evaluar." |
+| 12 | CU025 | Seleccionar el puesto LÍDER DE PROYECTOS IT | Competencia no evaluable: LIDERAZGO → Aceptar → pantalla principal |
+| 13 | CU025 | Candidatos marcados → Evaluar → Cancelar | Vuelve a la pantalla principal sin guardar (12.A) |
+| 14 | CU025 | RUIZ + BENÍTEZ en ANALISTA QA → Evaluar → Finalizar → SI → Cancelar en el selector | La pregunta de exportación sigue en pantalla (16.A) |
 | 15 | CU025 | … → SI → Guardar | Se guarda `aaaa-mm-dd-hh-mm-ANALISTA QA.xls` con las claves |
-| 16 | CU026 | DNI 30111222 / DEMO2026 → Aceptar → Siguiente sin responder | Error con las preguntas sin responder, marcadas en rojo |
-| 17 | CU026 | Responder 1 bloque → Salir → volver a ingresar | Continúa en el bloque 2 sin mostrar instrucciones |
+| 16 | CU026 | DNI 30111222 / DEMO2026 → Aceptar → Siguiente sin responder | "Hay una o más preguntas sin responder" y las listas faltantes en rojo |
+| 17 | CU026 | Responder 1 bloque → X → volver a ingresar | Continúa en el bloque 2 sin mostrar instrucciones |
 | 18 | CU026 | Completar todos los bloques | "El Cuestionario ha sido completado con éxito"; ya no puede reingresar |
 | 19 | CU026 | DNI 30222333 / PROC2026 | Continúa en el bloque pendiente (1.C) |
 | 20 | CU028 | Buscar sin criterios | Error de criterio obligatorio |

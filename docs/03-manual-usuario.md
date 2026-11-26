@@ -1,108 +1,107 @@
 # 3. Manual de usuario
 
+Las pantallas siguen los wireframes del diseño de entradas y salidas de la etapa 1 (`CU ordenados.pdf`). Todas tienen la misma estructura:
+
+- Un encabezado con un botón **X** (sale de la pantalla) y el título.
+- Los criterios de búsqueda a la izquierda y los resultados a la derecha.
+- Los botones de acción abajo a la derecha.
+- Los errores y avisos aparecen arriba a la derecha y marcan en rojo los campos con problemas.
+
 Las capturas están en [`docs/capturas/`](capturas/).
 
 ## 3.1 Ingreso al sistema (CU001)
 
-1. Abrí http://localhost:5173.
-2. Elegí el tipo de acceso:
-   - **Ingresar como usuario consultor**: usuario (se escribe siempre en mayúsculas, hasta 15 caracteres) y contraseña (se muestra con asteriscos, hasta 20 caracteres).
-   - **Realizar cuestionario**: tipo y número de documento, y la clave de ingreso que te pasó la consultora.
-3. Presioná **Ingresar**. Si los datos no son válidos, aparece el mensaje de error, los campos se blanquean y podés volver a intentar.
-4. **Salir** te permite volver a elegir el tipo de acceso. **Cerrar sesión**, en la barra superior, termina la sesión.
+El CU001 no tiene wireframe propio, así que su pantalla usa el mismo estilo que las demás.
+
+1. Abrí la aplicación (http://localhost:8080 con Docker, o http://localhost:5173 en desarrollo).
+2. Elegí **Ingresar como usuario consultor** o **Realizar cuestionario**.
+   - **Consultor:** usuario (siempre en mayúsculas, hasta 15 caracteres) y contraseña (con asteriscos, hasta 20).
+   - **Candidato:** tipo y número de documento y la clave de ingreso.
+3. Si los datos no son válidos, aparece el aviso de error y los campos se blanquean. **Salir** vuelve a la elección del tipo de acceso.
 
 ![Login](capturas/01_login.png)
 
-## 3.2 Gestionar preguntas (CU020)
+## 3.2 Preguntas (CU020)
 
-Menú principal → **Preguntas**.
+Pantalla principal → **Preguntas**.
 
-1. Completá al menos uno de los criterios (**Competencia**, **Factor**, **Nombre de pregunta**) y presioná **Buscar**. La búsqueda por nombre es del tipo "contiene". Si no completás ningún criterio, el sistema te avisa.
-2. La grilla muestra Competencia, Factor y Pregunta. Hacé clic en una fila para seleccionarla.
-3. Con una pregunta seleccionada podés:
-   - **Modificar** (CU022): abre el mismo formulario del alta con los datos cargados.
-   - **Eliminar** (CU023): ver 3.4.
-4. **Nuevo** (CU021) abre el alta en cualquier momento, aunque no hayas buscado.
-5. Al volver de cualquiera de esas opciones, la grilla se actualiza sola. **Salir** vuelve al menú principal.
+1. En "Ingrese los criterios para su búsqueda" completá Competencia, Factor y/o Nombre de pregunta, y presioná **Buscar**. La búsqueda por nombre es del tipo "contiene". Si no completás ningún criterio, aparece un aviso de error.
+2. En **Coincidencias** se lista cada pregunta con su competencia, factor y texto. Cada fila tiene sus botones **Eliminar** (CU023) y **Modificar** (CU022).
+3. **Nuevo** (CU021) abre el alta en cualquier momento.
+4. Al volver de cualquiera de esas opciones, la grilla se actualiza. **Salir** (o la **X**) vuelve a la pantalla principal.
 
-![Grilla de preguntas](capturas/04_cu020_grilla.png)
+![Coincidencias](capturas/05_cu020_coincidencias.png)
 
 ## 3.3 Alta de pregunta (CU021)
 
-1. Elegí la **Competencia**. Se cargan sus **Factores**.
-2. Completá **Nombre de pregunta**, **Pregunta** y, si querés, **Descripción** (máximo 300 caracteres cada uno; el contador se pone en rojo si te pasás).
-3. Elegí la **Respuesta** (conjunto de opciones). Aparece la grilla con *Orden*, *Descripción* y *Ponderación*. Cargá la ponderación de cada opción: tienen que ser 0 o positivas y **sumar 10**. El total se ve al pie de la grilla.
-4. Presioná **Aceptar**:
-   - Si faltan datos, el sistema lista **todos** los campos incompletos.
-   - Si algún campo es demasiado largo, lista **todos** los campos excedidos.
-   - Si ya existe una pregunta con ese nombre o ese texto en la misma competencia y factor, te indica cuál de las dos validaciones falló.
-   - Si todo está bien: "La Pregunta … se ha creado correctamente. ¿Desea cargar otra?". **SI** limpia el formulario y **NO** vuelve a la búsqueda.
-5. **Cancelar** vuelve a CU020 sin guardar. **Generar con IA** (CU033) no forma parte de esta entrega.
+1. Completá **Competencia** (al elegirla se cargan sus Factores), **Factor**, **Nombre de pregunta**, **Pregunta**, **Respuesta** y, si querés, **Descripción**. El número dentro de cada campo de texto indica cuántos caracteres te quedan, sobre un máximo de 300.
+2. Al elegir la Respuesta aparece la grilla Orden / Descripción / Ponderación. Las ponderaciones tienen que ser 0 o positivas y sumar **10**.
+3. **Aceptar**:
+   - Si faltan datos: "Los campos: … ¡Están incompletos!", con los campos marcados en rojo.
+   - Si te pasaste de largo: "Los campos: … ¡Tienen demasiados caracteres!".
+   - Si la pregunta ya existe: "Los campos: … ¡Ya existen en la competencia "X" y factor "Y"!".
+   - Si está todo bien: "¡Éxito! La pregunta "…" se ha creado. ¿Desea cargar otra?". **Sí** limpia el formulario; **No** vuelve a Preguntas.
+4. **Cancelar** (o la **X**) vuelve a CU020. **Generar con IA** (CU033) no forma parte de esta entrega.
 
-![Alta de pregunta](capturas/08_cu021_form.png)
+| Faltan datos | Pregunta existente |
+|---|---|
+| ![](capturas/09_cu021_incompletos.png) | ![](capturas/10_cu021_existente.png) |
 
 ## 3.4 Dar de baja una pregunta (CU023)
 
-1. En la grilla de CU020, seleccioná la pregunta y presioná **Eliminar**.
-2. Confirmá con **ELIMINAR** o volvé con **CANCELAR**.
-3. El sistema hace una **baja lógica**: la pregunta deja de aparecer, pero no se borra de la base. También registra en `registro_auditoria` el usuario, la fecha y la hora.
-4. Aparece el cartel "Los datos de la pregunta … han sido eliminados del sistema". Presioná cualquier tecla para continuar.
+1. En la fila de la pregunta, presioná **Eliminar**.
+2. Aparece el cartel **ATENCIÓN**: "Los datos de la pregunta … serán eliminados del sistema. ¿Está seguro de eliminar su pregunta?". Elegí **Eliminar** o **Cancelar**.
+3. Si confirmás, la pregunta se da de baja lógicamente y se registra la auditoría (usuario, fecha y hora). Aparece "… han sido eliminados del sistema". Presioná cualquier tecla para continuar.
 
-![Confirmación de baja](capturas/05_cu023_confirma.png)
+![ATENCIÓN](capturas/06_cu023_atencion.png)
 
-## 3.5 Evaluar candidatos (CU025)
+## 3.5 Evaluar a candidatos (CU025)
 
-Menú principal → **Evaluar Candidatos**. Es un asistente de 3 pasos:
+Pantalla principal → **Evaluar Candidatos**. Es una sola pantalla con tres secciones, como en el wireframe:
 
-**Paso 1 – Candidatos**
-1. Filtrá por Apellido, Nombre o Número de candidato y presioná **Buscar** (sin filtros, lista todos).
-2. Marcá uno o más candidatos y presioná **Agregar →**. Pasan a la grilla "Candidatos a evaluar". Con **Quitar** los sacás de esa grilla.
-3. **Siguiente**: si alguno ya tiene un cuestionario activo o en proceso, el sistema lo informa y no avanza.
+1. **Buscar puesto / función:** elegí el Nombre del Puesto y/o la Empresa y presioná **Buscar**.
+2. **Resultados de puestos:** seleccioná el puesto (Código, Puesto / Función, Empresa, Descripción). Debajo se muestran sus competencias y la ponderación requerida. Si alguna competencia no tiene al menos un factor con 2 preguntas, se informa y, al presionar Aceptar, el CU termina. *Para probarlo: LÍDER DE PROYECTOS IT.*
+3. **Seleccionar candidatos a evaluar:** podés filtrar por Apellido, Nombre o Nº de candidato. Marcá los candidatos con la casilla, o usá **Seleccionar todos** y **Limpiar selección**.
 
-**Paso 2 – Puesto**
-1. Elegí la función o puesto (se muestran el nombre y la empresa). Se listan sus competencias y la ponderación mínima de cada una.
-2. Si alguna competencia no tiene al menos un factor con 2 preguntas, se muestran sus nombres y, al presionar Aceptar, el CU termina. *Para probarlo: puesto "LÍDER DE PROYECTOS IT", competencia LIDERAZGO.*
-3. **Siguiente** sin elegir puesto muestra un error.
+Después presioná **Evaluar**:
 
-**Paso 3 – Confirmación**
-1. Revisá la lista (Apellido, Nombre, Tipo y Nro de documento). **Cancelar** vuelve al menú sin guardar.
-2. **Finalizar** crea la evaluación y un cuestionario en estado "Activo" para cada candidato, con una **clave de ingreso aleatoria de 8 caracteres** que aparece en la grilla.
-3. El sistema pregunta si querés exportar la lista a Excel:
-   - **SI**: elegís la carpeta y se guarda `aaaa-mm-dd-hh-mm-NombreFunción.xls`. Si cancelás el selector de carpeta, vuelve a preguntar.
-   - **NO**: termina el CU.
+- Sin puesto o sin candidatos aparece **ERROR** con las dos validaciones.
+- Si algún candidato ya tiene un cuestionario activo o en proceso, se informa quiénes son.
+- Si no, se muestra la lista (Apellido, Nombre, Tipo y Nro de documento, Clave). **Finalizar** guarda la evaluación y genera las claves. Ahí aparece "¡ÉXITO! La evaluación de candidatos se ha iniciado correctamente…" con las claves y la pregunta de exportar a Excel:
+  - **SI:** elegís la carpeta y se guarda `aaaa-mm-dd-hh-mm-NombreFunción.xls`. Si cancelás el selector de carpeta, la pregunta sigue en pantalla.
+  - **NO:** termina el CU.
+- **Cancelar** (o la **X**) vuelve a la pantalla principal sin guardar.
 
-![Claves generadas](capturas/13_cu025_fin.png)
+![Evaluar a candidatos](capturas/13_cu025_pantalla.png)
 
 ## 3.6 Completar el cuestionario (CU026), como candidato
 
-1. Ingresá con **Realizar cuestionario** (por ejemplo DNI `30111222`, clave `DEMO2026`).
-2. Si es la primera vez, leé las **instrucciones** y presioná **Aceptar**. El sistema elige al azar 2 preguntas por cada factor de cada competencia del puesto, las mezcla y las agrupa en bloques. **Cancelar** termina sin empezar.
-3. Respondé **todas** las preguntas del bloque y presioná **Siguiente**, o **Finalizar** en el último. Si falta alguna, se marca en rojo y se conservan las respuestas que ya cargaste.
-4. Al pasar de bloque no podés volver atrás.
-5. Podés presionar **Salir y continuar luego**. Al volver a ingresar, el sistema te ubica en el bloque pendiente, con las mismas preguntas.
-6. Al finalizar se calculan los puntajes y el cuestionario queda "Completo".
+1. Ingresá con **Realizar cuestionario** (DNI `30111222`, clave `DEMO2026`).
+2. **Cuestionario - Instrucciones:** leelas y presioná **Aceptar**. **Cancelar** termina sin empezar.
+3. **Cuestionario:** cada pregunta aparece en una tarjeta con su lista **Respuesta***. Respondé todas y presioná **Siguiente**, o **Finalizar** en el último bloque. Si falta alguna, aparece "Hay una o más preguntas sin responder" y las respuestas faltantes se marcan en rojo, conservando las que ya cargaste.
+4. Con la **X** salís y podés continuar más tarde desde el mismo bloque. No se puede volver a un bloque ya respondido.
+5. Al terminar aparece **ENVÍO EXITOSO** y el cuestionario queda "Completo".
 
-Casos especiales:
-- Si pasaron más de 3 días desde que se creó el cuestionario y nunca ingresaste, pasa a "Sin Contestar".
-- Si pasaron más de 2 horas desde que empezaste, pasa a "Incompleto".
-- Si superaste la cantidad máxima de accesos (5), pasa a "Incompleto".
+Si se superó el tiempo máximo o la cantidad de accesos, aparece el error correspondiente y el cuestionario pasa a "Incompleto" o "Sin Contestar".
 
-![Cuestionario](capturas/17_cu026_6A.png)
+| Instrucciones | Bloque con preguntas sin responder |
+|---|---|
+| ![](capturas/20_cu026_instrucciones.png) | ![](capturas/22_cu026_sin_responder.png) |
 
-## 3.7 Emitir el orden de mérito (CU028)
+## 3.7 Orden de mérito (CU028)
 
-Menú principal → **Orden de Méritos**.
+Pantalla principal → **Orden de Méritos**.
 
-1. Completá al menos uno de los criterios (Código, Nombre del puesto, Empresa) y presioná **Buscar**. **Cancelar** vuelve al menú.
-2. La grilla muestra Código, Nombre, Empresa, cantidad de Candidatos y de Evaluaciones completas. Presioná **Emitir orden** en el puesto que te interese.
-3. Si el puesto no tiene evaluaciones, aparece "El puesto seleccionado no posee evaluaciones." *(probar con PM-01)*.
-4. Elegí una o más evaluaciones, o **TODAS**, y presioná **Aceptar**.
-5. El listado se divide en:
-   - **Orden de mérito**: cuestionarios completos que alcanzan todos los mínimos, ordenados por puntaje.
-   - **Completos que no alcanzan los mínimos**.
-   - Un grupo por cada **estado** restante (En Proceso, Activo, Incompleto, Sin Contestar).
+1. En "Criterios para emitir orden de mérito" completá al menos un campo (Código, Nombre del puesto, Empresa) y presioná **Buscar**.
+2. La grilla muestra Nombre del puesto, Código, Empresa, Candidatos y Evaluaciones (cuestionarios completos). Presioná **Emitir orden** en la fila del puesto, o seleccioná la fila y presioná **Aceptar**. **Cancelar** vuelve a la pantalla principal.
+3. Si el puesto no tiene evaluaciones: "El puesto seleccionado no posee evaluaciones." *(probar con PM-01)*.
+4. En el diálogo, marcá las evaluaciones o **TODAS** y presioná **Aceptar**.
+5. El listado tiene las columnas Tipo de doc., Número de doc., Apellido, Nombre, Puntaje obtenido y Datos adicionales. Está agrupado así:
+   - Orden de mérito: los que alcanzan los mínimos, ordenados por puntaje.
+   - Los que no alcanzan los mínimos.
+   - Un grupo por cada estado del cuestionario.
+6. **Imprimir** abre el diálogo de impresión.
 
-   Por cada candidato se muestran Tipo y Nro de documento, Apellido, Nombre, Puntaje (sólo si el cuestionario está completo) y Datos adicionales: Inicio, Fin y Accesos si está completo; Inicio, Último ingreso y Accesos si no. Pasando el mouse sobre el puntaje se ve el detalle por competencia.
-6. **Imprimir** abre el diálogo de impresión del sistema operativo, con un formato limpio sin menús.
-
-![Orden de mérito](capturas/15_cu028_reporte.png)
+| Selección de evaluaciones | Listado |
+|---|---|
+| ![](capturas/17_cu028_evaluaciones.png) | ![](capturas/18_cu028_reporte.png) |

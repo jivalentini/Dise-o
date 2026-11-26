@@ -1,15 +1,18 @@
-// Marco común de cada pantalla: título, subtítulo con el CU y contenido.
-export default function Pantalla({ titulo, cu, children, acciones }) {
+import { IconoX } from './Iconos.jsx'
+
+// Marco común de los wireframes: encabezado "[X] Título" + contenido + botonera inferior derecha.
+// La X equivale a Salir / Cancelar de la pantalla.
+export default function Pantalla({ titulo, onCerrar, children, pie }) {
   return (
-    <section className="pantalla">
-      <header className="pantalla-encabezado">
-        <div>
-          <h2>{titulo}</h2>
-          {cu && <span className="cu">{cu}</span>}
-        </div>
-        {acciones && <div className="acciones">{acciones}</div>}
+    <>
+      <header className="encabezado">
+        {onCerrar && (
+          <button className="btn-cerrar" onClick={onCerrar} aria-label="Salir" title="Salir"><IconoX /></button>
+        )}
+        <h1>{titulo}</h1>
       </header>
-      {children}
-    </section>
+      <div className="cuerpo">{children}</div>
+      {pie && <div className="pie">{pie}</div>}
+    </>
   )
 }

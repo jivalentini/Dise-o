@@ -100,6 +100,12 @@ Se pueden cambiar directamente en la base, por ejemplo: `UPDATE parametro_config
 8. **Exportación a Excel** (CU025): siguiendo el diagrama, el gestor devuelve `List<CandidatoClaveDTO>` y es la interfaz la que genera el archivo `.xls` (formato XML Spreadsheet 2003), con el nombre `aaaa-mm-dd-hh-mm-NombreFunción.xls`. En Chrome y Edge se abre el selector de carpeta; si el usuario cancela (16.A), se vuelve a preguntar si desea exportar. En otros navegadores el archivo va a la carpeta de descargas.
 9. **Datos literales en mayúsculas**: los campos de texto se convierten a mayúsculas al escribirlos y el backend vuelve a normalizarlos. La contraseña del consultor no se modifica.
 10. **Transacciones**: cada operación de un gestor se confirma con un único `commit`. Si ocurre un error, la sesión se descarta sin persistir cambios parciales. La excepción son los cambios de estado que el propio CU pide guardar antes de avisar el error, por ejemplo pasar a "Incompleto" o "Sin Contestar" en CU026.
+11. **Interfaz según los wireframes de la etapa 1** (`CU ordenados.pdf`). El CU025 usa la pantalla única del wireframe: el usuario primero elige el puesto y después marca los candidatos. Los mensajes al backend son los mismos del diagrama de secuencia; sólo cambia el orden en que se completan los datos en pantalla:
+    - la validación de competencias evaluables (9.A) se hace al seleccionar el puesto;
+    - al presionar **Evaluar** se verifican los cuestionarios activos (6.A) y se muestra la lista (11);
+    - **Finalizar** crea la evaluación (13).
+
+    Conviene comentarlo en el coloquio, o ajustar el orden del diagrama.
 
 ## 1.5 Diferencias con los diagramas entregados
 

@@ -1,5 +1,7 @@
 # 4. Trazabilidad: casos de uso → diagramas → código
 
+Las pantallas respetan los wireframes de `CU ordenados.pdf` (etapa 1). CU020: págs. 10‑14; CU021: 16‑21; CU023: 23‑25; CU025: 27; CU026: 30‑34; CU028: 41‑45.
+
 Cada mensaje de los diagramas de secuencia tiene su método en el código. En Python se usa `snake_case`, por ejemplo `buscarPregunta` → `buscar_pregunta`.
 
 ## 4.1 CU020 – Gestionar Preguntas
@@ -49,16 +51,16 @@ Diagrama: `diagramas/corregidos/CU025_EvaluarCandidatos_v3.puml`
 | Paso / flujo | Endpoint | Gestor | DAO |
 |---|---|---|---|
 | 2‑3 Búsqueda de candidatos | `GET /api/candidatos?apellido&nombre&nro_candidato` | `GestorCandidatos.buscar_candidato` | `CandidatoDAO.buscar` |
-| 4.A Sin selección *(corrección)* | frontend + 400 `SinCandidatos` | `verificar_candidatos` / `crear_evaluacion` | — |
-| 5 / 5.A Agregar / Quitar | sólo en memoria (frontend) | — | — |
-| 6 / 6.A Cuestionario activo o en proceso | `POST /api/evaluaciones/verificar-candidatos` | `GestorEvaluaciones.verificar_candidatos` → `tiene_cuestionario_activo` | `CuestionarioDAO.obtener_activo_o_en_proceso` |
+| 4.A Sin selección *(corrección)* | botón Evaluar sin candidatos marcados (frontend) + 400 `SinCandidatos` | `verificar_candidatos` / `crear_evaluacion` | — |
+| 5 / 5.A Agregar / Quitar | marcar y desmarcar candidatos en la sección 3 (sólo en memoria, frontend) | — | — |
+| 6 / 6.A Cuestionario activo o en proceso (al presionar Evaluar) | `POST /api/evaluaciones/verificar-candidatos` | `GestorEvaluaciones.verificar_candidatos` → `tiene_cuestionario_activo` | `CuestionarioDAO.obtener_activo_o_en_proceso` |
 | 8 Selección de puesto | `GET /api/puestos` | `GestorPuestos.buscar_puesto` | `PuestoDAO.buscar` |
 | 9 / 9.A Competencias no evaluables *(corrección: PreguntaDAO)* | `GET /api/puestos/{id}/competencias-no-evaluables` | `validar_competencias_evaluables` → `factor_evaluable` | `PuestoDAO.obtener_caracteristicas`, `FactorDAO.buscar`, `PreguntaDAO.contar_por_factor` |
-| 10.A Sin función *(corrección)* | frontend + 400 `SinPuesto` | `crear_evaluacion` | — |
+| 10.A Sin función *(corrección)* | botón Evaluar sin puesto seleccionado (frontend) + 400 `SinPuesto` | `crear_evaluacion` | — |
 | 12.A Cancelar *(corrección)* | frontend → menú | — | — |
 | 12‑13 Finalizar | `POST /api/evaluaciones` | `crear_evaluacion` → `generar_clave_aleatoria` | `EvaluacionDAO.insertar`, `CuestionarioDAO.insertar` |
 | 14 / 14.A Exportar SI / NO | `GET /api/evaluaciones/{id}/claves` (también viene en la respuesta del alta) | `exportar_claves` | — |
-| 15‑17 / 16.A Carpeta, Guardar / Cancelar *(corrección)* | `services/excel.js` → `guardarXls` (si se cancela, vuelve al paso 14) | — | — |
+| 15‑17 / 16.A Carpeta, Guardar / Cancelar *(corrección)* | `services/excel.js` → `guardarXls` (si se cancela, la pregunta del paso 14 sigue en pantalla) | — | — |
 
 ## 4.5 CU026 – Completar Cuestionario
 Diagrama: `diagramas/originales/CU026_CompletarCuestionario.puml`

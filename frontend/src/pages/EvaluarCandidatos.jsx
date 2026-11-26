@@ -1,246 +1,222 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { api } from '../services/api.js'
 import { mayus } from '../services/formato.js'
 import { guardarXls } from '../services/excel.js'
 import Modal from '../components/Modal.jsx'
+import { IconoBuscar } from '../components/Iconos.jsx'
 import Pantalla from '../components/Pantalla.jsx'
 
-const PASOS = ['Candidatos', 'Puesto', 'Confirmación']
-
-// CU025 - Evaluar a candidatos (wizard de 3 pantallas)
+// CU025 - Evaluar a candidatos. Wireframe pág. 27 (pantalla única con 3 secciones numeradas).
+// Los flujos alternativos del CU (4.A, 6.A, 9.A, 10.A, 12.A, 14.A, 16.A) se resuelven con diálogos.
 export default function EvaluarCandidatos({ volver }) {
-  const [paso, setPaso] = useState(0)
-  const [mensaje, setMensaje] = useState(null)
-
-  // Paso 1: búsqueda y selección
-  const [filtros, setFiltros] = useState({ apellido: '', nombre: '', nro_candidato: '' })
-  const [encontrados, setEncontrados] = useState(null)
-  const [marcadosBusqueda, setMarcadosBusqueda] = useState(new Set())
-  const [aEvaluar, setAEvaluar] = useState([])
-  const [marcadosEvaluar, setMarcadosEvaluar] = useState(new Set())
-
-  // Paso 2: puesto
   const [puestos, setPuestos] = useState([])
-  const [puestoId, setPuestoId] = useState('')
+  const [filtroPuesto, setFiltroPuesto] = useState({ nombre: '', empresa: '' })
+  const [resultadosPuestos, setResultadosPuestos] = useState(null)
+  const [puesto, setPuesto] = useState(null)
 
-  // Paso 3: resultado
-  const [creada, setCreada] = useState(null)
+  const [filtroCand, setFiltroCand] = useState({ apellido: '', nombre: '', nro_candidato: '' })
+  const [candidatos, setCandidatos] = useState([])
+  const [marcados, setMarcados] = useState(new Map()) // id -> CandidatoDTO (se conservan entre búsquedas)
 
-  const cerrar = () => setMensaje(null)
-  const aviso = (texto, detalles, tipo = 'error') =>
-    setMensaje({ tipo, titulo: tipo === 'error' ? 'ERROR' : 'ATENCIÓN', mensaje: texto, detalles, botones: [{ texto: 'Aceptar', primario: true, accion: cerrar }] })
+  const [dialogo, setDialogo] = useState(null)
+  const [confirmacion, setConfirmacion] = useState(null) // { filas, creada }
 
-  useEffect(() => { api.get('/api/puestos').then(setPuestos) }, [])
-  const puesto = puestos.find((p) => String(p.id) === puestoId)
+  useEffect(() => {
+    api.get('/api/puestos').then(setPuestos)
+    api.get('/api/candidatos').then(setCandidatos)
+  }, [])
 
-  // ---------------------------------------------------------------- paso 1
-  const buscar = async (e) => {
-    e?.preventDefault()
+  const empresas = useMemo(() => [...new Set(puestos.map((p) => p.empresa))].sort(), [puestos])
+  const nombres = useMemo(() => puestos.filter((p) => !filtroPuesto.empresa || p.empresa === filtroPuesto.empresa).map((p) => p.nombre), [puestos, filtroPuesto.empresa])
+
+  const cerrar = () => setDialogo(null)
+  const error = (lineas) => setDialogo({ tipo: 'error', titulo: 'ERROR', detalles: lineas, botones: [{ texto: 'Aceptar', primario: true, accion: cerrar }] })
+
+  // ---------------------------------------------------------------- 1 y 2: puesto / función
+  const buscarPuestos = async () => {
     try {
-      setEncontrados(await api.get('/api/candidatos', filtros))
-      setMarcadosBusqueda(new Set())
-    } catch (err) { aviso(err.message) }
+      setResultadosPuestos(await api.get('/api/puestos', { nombre: filtroPuesto.nombre, empresa: filtroPuesto.empresa }))
+      setPuesto(null)
+    } catch (e) { error([e.message]) }
   }
 
-  const alternar = (set, setter, id) => {
-    const n = new Set(set)
-    n.has(id) ? n.delete(id) : n.add(id)
-    setter(n)
-  }
-
-  const agregar = () => {
-    if (marcadosBusqueda.size === 0) return aviso('Debe seleccionar uno o más candidatos.') // 4.A
-    const ya = new Set(aEvaluar.map((c) => c.id))
-    setAEvaluar([...aEvaluar, ...encontrados.filter((c) => marcadosBusqueda.has(c.id) && !ya.has(c.id))])
-    setMarcadosBusqueda(new Set())
-  }
-
-  const quitar = () => { // 5.A
-    if (marcadosEvaluar.size === 0) return aviso('Debe seleccionar uno o más candidatos a quitar.')
-    setAEvaluar(aEvaluar.filter((c) => !marcadosEvaluar.has(c.id)))
-    setMarcadosEvaluar(new Set())
-  }
-
-  const siguienteCandidatos = async () => {
-    if (aEvaluar.length === 0) return aviso('Debe seleccionar uno o más candidatos.')
+  const seleccionarPuesto = async (p) => {
+    setPuesto(p)
     try {
-      const ocupados = await api.post('/api/evaluaciones/verificar-candidatos', { candidato_ids: aEvaluar.map((c) => c.id) })
-      if (ocupados.length) { // 6.A
-        return aviso('Los siguientes candidatos poseen cuestionarios activos o en proceso y no pueden ser evaluados nuevamente:',
-          ocupados.map((c) => `${c.apellido}, ${c.nombre} (Nº ${c.nro_candidato})`), 'atencion')
-      }
-      setPaso(1)
-    } catch (err) { aviso(err.message) }
-  }
-
-  // ---------------------------------------------------------------- paso 2
-  const seleccionarPuesto = async (id) => {
-    setPuestoId(id)
-    if (!id) return
-    try {
-      const noEvaluables = await api.get(`/api/puestos/${id}/competencias-no-evaluables`)
-      if (noEvaluables.length) { // 9.A
-        setMensaje({
-          tipo: 'atencion', titulo: 'Competencias no evaluables',
+      const noEvaluables = await api.get(`/api/puestos/${p.id}/competencias-no-evaluables`)
+      if (noEvaluables.length) { // 9.A: el CU finaliza y vuelve a la pantalla principal
+        setDialogo({
+          tipo: 'error', titulo: 'Competencias no evaluables',
           mensaje: 'Las siguientes competencias del puesto no poseen al menos un factor con 2 preguntas y no pueden ser evaluadas:',
           detalles: noEvaluables.map((c) => c.nombre),
           botones: [{ texto: 'Aceptar', primario: true, accion: () => { cerrar(); volver() } }],
         })
       }
-    } catch (err) { aviso(err.message) }
+    } catch (e) { error([e.message]) }
   }
 
-  const siguientePuesto = () => {
-    if (!puestoId) return aviso('Debe seleccionar una función o puesto.') // 10.A
-    setPaso(2)
+  // ---------------------------------------------------------------- 3: candidatos
+  const buscarCandidatos = async () => {
+    try { setCandidatos(await api.get('/api/candidatos', filtroCand)) } catch (e) { error([e.message]) }
   }
+  const alternar = (c) => {
+    const m = new Map(marcados)
+    m.has(c.id) ? m.delete(c.id) : m.set(c.id, c)
+    setMarcados(m)
+  }
+  const seleccionarTodos = () => { const m = new Map(marcados); candidatos.forEach((c) => m.set(c.id, c)); setMarcados(m) }
+  const limpiarSeleccion = () => setMarcados(new Map())
 
-  // ---------------------------------------------------------------- paso 3
-  const preguntarExportar = (datos) => setMensaje({ // 13 / 14
-    tipo: 'exito', titulo: 'Evaluación guardada',
-    mensaje: '¿Desea exportar la lista de candidatos con sus claves a un archivo Excel?',
-    botones: [
-      { texto: 'SI', primario: true, accion: () => exportar(datos) },
-      { texto: 'NO', accion: () => { cerrar(); volver() } }, // 14.A
-    ],
-  })
-
-  const exportar = async (datos) => {
-    cerrar()
+  // ---------------------------------------------------------------- Evaluar -> confirmación -> Finalizar
+  const evaluar = async () => {
+    const faltas = []
+    if (!puesto) faltas.push('Debe seleccionar un puesto / función.') // 10.A
+    if (marcados.size === 0) faltas.push('Debe seleccionar al menos un candidato para evaluar.') // 4.A
+    if (faltas.length) return error(faltas)
     try {
-      const guardado = await guardarXls(datos.claves, datos.nombre_puesto)
-      if (!guardado) return preguntarExportar(datos) // 16.A: vuelve al paso 14
-      setMensaje({ tipo: 'exito', titulo: 'Archivo guardado', mensaje: 'El archivo Excel se guardó correctamente.', botones: [{ texto: 'Aceptar', primario: true, accion: () => { cerrar(); volver() } }] })
-    } catch (err) { aviso(`No se pudo guardar el archivo: ${err.message}`) }
+      const ocupados = await api.post('/api/evaluaciones/verificar-candidatos', { candidato_ids: [...marcados.keys()] })
+      if (ocupados.length) { // 6.A
+        return setDialogo({
+          tipo: 'error', titulo: 'ERROR',
+          mensaje: 'Los siguientes candidatos poseen cuestionarios activos o en proceso y no pueden ser evaluados nuevamente:',
+          detalles: ocupados.map((c) => `${c.apellido}, ${c.nombre}`),
+          botones: [{ texto: 'Aceptar', primario: true, accion: cerrar }],
+        })
+      }
+      setConfirmacion({ filas: [...marcados.values()].sort((a, b) => a.apellido.localeCompare(b.apellido)), creada: null })
+    } catch (e) { error([e.message]) }
   }
 
   const finalizar = async () => {
     try {
-      const datos = await api.post('/api/evaluaciones', { puesto_id: Number(puestoId), candidato_ids: aEvaluar.map((c) => c.id) })
-      setCreada(datos)
-      preguntarExportar(datos)
-    } catch (err) { aviso(err.message, err.detalles) }
+      const creada = await api.post('/api/evaluaciones', { puesto_id: puesto.id, candidato_ids: [...marcados.keys()] })
+      setConfirmacion({ filas: creada.claves, creada })
+    } catch (e) { setConfirmacion(null); error([e.message, ...(e.detalles || [])]) }
   }
 
-  const cancelar = () => volver() // 12.A
-
-  const filasConfirmacion = creada
-    ? creada.claves
-    : aEvaluar.map((c) => ({ ...c, clave: null }))
+  const exportar = async () => {
+    try {
+      const guardado = await guardarXls(confirmacion.creada.claves, confirmacion.creada.nombre_puesto)
+      if (!guardado) return // 16.A: vuelve a la pregunta de exportación (paso 14)
+      setConfirmacion(null)
+      setDialogo({ tipo: 'exito', titulo: '¡ÉXITO!', mensaje: 'El archivo Excel se guardó correctamente.', botones: [{ texto: 'Aceptar', primario: true, accion: () => { cerrar(); volver() } }] })
+    } catch (e) { error([`No se pudo guardar el archivo: ${e.message}`]) }
+  }
 
   return (
-    <Pantalla titulo={paso === 0 ? 'Búsqueda de Candidatos' : 'Evaluación de Candidatos'} cu="CU025 · Evaluar a candidatos">
-      <ol className="pasos">
-        {PASOS.map((p, i) => <li key={p} className={i === paso ? 'activo' : i < paso ? 'hecho' : ''}>{i + 1}. {p}</li>)}
-      </ol>
+    <Pantalla
+      titulo="Evaluar a candidatos"
+      onCerrar={volver}
+      pie={<>
+        <button className="btn btn-gris" onClick={volver}>Cancelar</button>
+        <button className="btn btn-primario" onClick={evaluar}>Evaluar</button>
+      </>}
+    >
+      <section className="seccion">
+        <h3>1. Buscar puesto / función</h3>
+        <div className="fila-filtros">
+          <label className="campo"><span>Nombre del Puesto *</span>
+            <select value={filtroPuesto.nombre} onChange={(e) => setFiltroPuesto({ ...filtroPuesto, nombre: e.target.value })}>
+              <option value="">Seleccione</option>
+              {nombres.map((n) => <option key={n}>{n}</option>)}
+            </select>
+          </label>
+          <label className="campo"><span>Empresa *</span>
+            <select value={filtroPuesto.empresa} onChange={(e) => setFiltroPuesto({ nombre: '', empresa: e.target.value })}>
+              <option value="">Seleccione</option>
+              {empresas.map((n) => <option key={n}>{n}</option>)}
+            </select>
+          </label>
+          <button className="btn btn-gris" onClick={buscarPuestos}>Buscar</button>
+        </div>
+      </section>
 
-      {paso === 0 && (
-        <>
-          <form className="panel filtros" onSubmit={buscar}>
-            <label>Apellido<input value={filtros.apellido} onChange={(e) => setFiltros({ ...filtros, apellido: mayus(e.target.value) })} /></label>
-            <label>Nombre<input value={filtros.nombre} onChange={(e) => setFiltros({ ...filtros, nombre: mayus(e.target.value) })} /></label>
-            <label>Número de candidato<input inputMode="numeric" value={filtros.nro_candidato} onChange={(e) => setFiltros({ ...filtros, nro_candidato: e.target.value.replace(/\D/g, '') })} /></label>
-            <button className="btn">Buscar</button>
-          </form>
-
-          <div className="dos-columnas iguales">
-            <div className="panel">
-              <div className="panel-titulo"><h4>Candidatos</h4><button className="btn" onClick={agregar} disabled={!encontrados?.length}>Agregar →</button></div>
-              {encontrados === null ? <p className="vacio">Complete los filtros y presione Buscar.</p> : (
-                <TablaCandidatos filas={encontrados} marcados={marcadosBusqueda} alternar={(id) => alternar(marcadosBusqueda, setMarcadosBusqueda, id)} />
-              )}
-            </div>
-            <div className="panel">
-              <div className="panel-titulo"><h4>Candidatos a evaluar <span className="badge">{aEvaluar.length}</span></h4><button className="btn btn-secundario" onClick={quitar} disabled={!aEvaluar.length}>Quitar</button></div>
-              {aEvaluar.length === 0 ? <p className="vacio">Todavía no agregó candidatos.</p> : (
-                <TablaCandidatos filas={aEvaluar} marcados={marcadosEvaluar} alternar={(id) => alternar(marcadosEvaluar, setMarcadosEvaluar, id)} />
-              )}
-            </div>
+      <section className="seccion">
+        <h3>2. Resultados de puestos</h3>
+        {resultadosPuestos === null ? <p className="tenue">Seleccione nombre y/o empresa y presione Buscar.</p> : resultadosPuestos.length === 0 ? <p className="tenue">No se encontraron puestos.</p> : (
+          <table className="tabla-simple">
+            <thead><tr><th></th><th>Código</th><th>Puesto / Función</th><th>Empresa</th><th>Descripción</th></tr></thead>
+            <tbody>
+              {resultadosPuestos.map((p) => (
+                <tr key={p.id} className={`clic ${puesto?.id === p.id ? 'sel' : ''}`} onClick={() => seleccionarPuesto(p)}>
+                  <td className="centro"><input type="radio" name="puesto" checked={puesto?.id === p.id} onChange={() => seleccionarPuesto(p)} /></td>
+                  <td className="centro">{p.codigo}</td><td>{p.nombre}</td><td>{p.empresa}</td><td>{p.descripcion}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {puesto && (
+          <div className="competencias">
+            <strong>{puesto.nombre} — {puesto.empresa}.</strong> Competencias requeridas y ponderación:{' '}
+            {puesto.caracteristicas.map((c) => <span key={c.competencia_id}>{c.competencia}: {c.ponderacion_minima}</span>)}
           </div>
-          <div className="acciones pie">
-            <button className="btn btn-secundario" onClick={cancelar}>Cancelar</button>
-            <button className="btn" onClick={siguienteCandidatos}>Siguiente</button>
-          </div>
-        </>
-      )}
+        )}
+      </section>
 
-      {paso === 1 && (
-        <>
-          <div className="panel formulario">
-            <label>Función o puesto
-              <select value={puestoId} onChange={(e) => seleccionarPuesto(e.target.value)}>
-                <option value="">Seleccione</option>
-                {puestos.map((p) => <option key={p.id} value={p.id}>{p.nombre} — {p.empresa}</option>)}
-              </select>
-            </label>
-            {puesto && (
-              <>
-                <p><strong>{puesto.nombre}</strong> · {puesto.empresa} <span className="tenue">({puesto.codigo})</span></p>
-                <table className="grilla compacta">
-                  <thead><tr><th>Competencia requerida</th><th>Ponderación mínima</th></tr></thead>
-                  <tbody>{puesto.caracteristicas.map((c) => <tr key={c.competencia_id}><td>{c.competencia}</td><td>{c.ponderacion_minima}</td></tr>)}</tbody>
-                </table>
-              </>
+      <section className="seccion">
+        <h3>3. Seleccionar candidatos a evaluar</h3>
+        <div className="fila-filtros" style={{ marginBottom: '.8rem' }}>
+          <label className="campo"><span>Apellido</span><input placeholder="Ingresar" value={filtroCand.apellido} onChange={(e) => setFiltroCand({ ...filtroCand, apellido: mayus(e.target.value) })} /></label>
+          <label className="campo"><span>Nombre</span><input placeholder="Ingresar" value={filtroCand.nombre} onChange={(e) => setFiltroCand({ ...filtroCand, nombre: mayus(e.target.value) })} /></label>
+          <label className="campo"><span>Número de candidato</span><input placeholder="Ingresar" inputMode="numeric" value={filtroCand.nro_candidato} onChange={(e) => setFiltroCand({ ...filtroCand, nro_candidato: e.target.value.replace(/\D/g, '') })} /></label>
+          <button className="btn btn-contorno" onClick={buscarCandidatos}><IconoBuscar /> Buscar</button>
+        </div>
+        <table className="tabla-simple">
+          <thead><tr><th></th><th>Candidato</th><th>DNI</th><th>Email</th><th>Nº candidato</th></tr></thead>
+          <tbody>
+            {candidatos.map((c) => (
+              <tr key={c.id} className={`clic ${marcados.has(c.id) ? 'sel' : ''}`} onClick={() => alternar(c)}>
+                <td className="centro"><input type="checkbox" checked={marcados.has(c.id)} onChange={() => alternar(c)} onClick={(e) => e.stopPropagation()} /></td>
+                <td>{c.apellido}, {c.nombre}</td><td className="centro">{c.nro_documento}</td><td>{c.email}</td><td className="centro">{c.nro_candidato}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="enlaces">
+          <button onClick={seleccionarTodos}>Seleccionar todos</button> | <button onClick={limpiarSeleccion}>Limpiar selección</button>
+          <span className="tenue"> · {marcados.size} candidato(s) seleccionado(s)</span>
+        </div>
+      </section>
+
+      {confirmacion && (
+        <div className="velo" role="dialog" aria-modal="true">
+          <div className="dialogo dialogo-chico" style={{ width: 'min(680px, 94vw)' }}>
+            <div className="cabecera" style={{ color: confirmacion.creada ? 'var(--verde)' : 'inherit' }}>
+              {confirmacion.creada ? '¡ÉXITO!' : `Candidatos a evaluar en ${puesto.nombre} — ${puesto.empresa}`}
+            </div>
+            {confirmacion.creada && (
+              <p className="mensaje">La evaluación de candidatos se ha iniciado correctamente. Se generaron los cuestionarios para los candidatos seleccionados.</p>
             )}
-          </div>
-          <div className="acciones pie">
-            <button className="btn btn-secundario" onClick={() => setPaso(0)}>Anterior</button>
-            <button className="btn btn-secundario" onClick={cancelar}>Cancelar</button>
-            <button className="btn" onClick={siguientePuesto}>Siguiente</button>
-          </div>
-        </>
-      )}
-
-      {paso === 2 && (
-        <>
-          <div className="panel">
-            <h4>Candidatos a evaluar en {puesto?.nombre} — {puesto?.empresa}</h4>
-            <table className="grilla">
+            <table className="tabla-simple" style={{ margin: '.8rem 0' }}>
               <thead><tr><th>Apellido</th><th>Nombre</th><th>Tipo documento</th><th>Nro documento</th><th>Clave de ingreso</th></tr></thead>
               <tbody>
-                {filasConfirmacion.map((c) => (
-                  <tr key={`${c.tipo_documento}${c.nro_documento}`}>
-                    <td>{c.apellido}</td><td>{c.nombre}</td><td>{c.tipo_documento}</td><td>{c.nro_documento}</td>
-                    <td>{c.clave ? <code className="clave">{c.clave}</code> : <span className="tenue">Se genera al finalizar</span>}</td>
+                {confirmacion.filas.map((c) => (
+                  <tr key={c.tipo_documento + c.nro_documento}>
+                    <td>{c.apellido}</td><td>{c.nombre}</td><td className="centro">{c.tipo_documento}</td><td className="centro">{c.nro_documento}</td>
+                    <td className="centro">{c.clave ? <span className="clave">{c.clave}</span> : <span className="tenue">Se genera al finalizar</span>}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
-          <div className="acciones pie">
-            {creada ? (
+            {confirmacion.creada ? (
               <>
-                <button className="btn btn-secundario" onClick={() => preguntarExportar(creada)}>Exportar a Excel</button>
-                <button className="btn" onClick={volver}>Volver al menú</button>
+                <p className="mensaje">¿Desea exportar la lista de candidatos con sus claves a un archivo Excel?</p>
+                <div className="fila-botones">
+                  <button className="btn btn-gris" onClick={() => { setConfirmacion(null); volver() }}>NO</button>
+                  <button className="btn btn-primario" autoFocus onClick={exportar}>SI</button>
+                </div>
               </>
             ) : (
-              <>
-                <button className="btn btn-secundario" onClick={() => setPaso(1)}>Anterior</button>
-                <button className="btn btn-secundario" onClick={cancelar}>Cancelar</button>
-                <button className="btn" onClick={finalizar}>Finalizar</button>
-              </>
+              <div className="fila-botones">
+                <button className="btn btn-gris" onClick={() => { setConfirmacion(null); volver() }}>Cancelar</button>
+                <button className="btn btn-primario" autoFocus onClick={finalizar}>Finalizar</button>
+              </div>
             )}
           </div>
-        </>
+        </div>
       )}
-      {mensaje && <Modal {...mensaje} />}
+      {dialogo && <Modal {...dialogo} />}
     </Pantalla>
-  )
-}
-
-function TablaCandidatos({ filas, marcados, alternar }) {
-  if (filas.length === 0) return <p className="vacio">No se encontraron candidatos.</p>
-  return (
-    <table className="grilla seleccionable">
-      <thead><tr><th></th><th>Nº</th><th>Apellido</th><th>Nombre</th><th>Documento</th></tr></thead>
-      <tbody>
-        {filas.map((c) => (
-          <tr key={c.id} className={marcados.has(c.id) ? 'sel' : ''} onClick={() => alternar(c.id)}>
-            <td><input type="checkbox" checked={marcados.has(c.id)} onChange={() => alternar(c.id)} onClick={(e) => e.stopPropagation()} /></td>
-            <td>{c.nro_candidato}</td><td>{c.apellido}</td><td>{c.nombre}</td><td>{c.tipo_documento} {c.nro_documento}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
   )
 }

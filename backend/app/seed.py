@@ -6,6 +6,7 @@ Uso:
 """
 import random
 import sys
+import unicodedata
 from datetime import datetime, timedelta
 
 from sqlalchemy import select
@@ -121,6 +122,13 @@ PUESTOS = [
     ("PM-01", "LÍDER DE PROYECTOS IT", "BANCO DEL SUR", {"GESTIÓN DE PROYECTOS": 6, "LIDERAZGO": 5}),
 ]
 
+DESCRIPCIONES = {
+    "DEV-BE-SR": "DESARROLLO DE SERVICIOS Y APIS PARA LA PLATAFORMA.",
+    "QA-01": "TESTING MANUAL Y AUTOMATIZADO DE APLICACIONES.",
+    "PM-02": "COORDINACIÓN DE PROYECTOS LOGÍSTICOS.",
+    "PM-01": "LIDERAZGO DE PROYECTOS DE TECNOLOGÍA.",
+}
+
 CANDIDATOS = [
     ("GÓMEZ", "LUCÍA", "30111222"),
     ("PÉREZ", "MARTÍN", "30222333"),
@@ -137,6 +145,11 @@ CANDIDATOS = [
     ("RUIZ", "JULIETA", "40333444"),
     ("BENÍTEZ", "IGNACIO", "41444555"),
 ]
+
+
+def _email(nombre: str, apellido: str) -> str:
+    sin_tildes = lambda t: unicodedata.normalize("NFKD", t).encode("ascii", "ignore").decode().lower()
+    return f"{sin_tildes(nombre)}.{sin_tildes(apellido)}@mail.com"
 
 
 def _modelo(db: Session) -> None:
@@ -174,11 +187,12 @@ def _modelo(db: Session) -> None:
                 codigo=codigo,
                 nombre=nombre,
                 empresa=empresa,
+                descripcion=DESCRIPCIONES.get(codigo),
                 caracteristicas=[CaracteristicaPuesto(competencia=competencias[c], ponderacion_minima=m) for c, m in requeridas.items()],
             )
         )
     for nro, (ap, no, dni) in enumerate(CANDIDATOS, start=1001):
-        db.add(Candidato(nro_candidato=nro, apellido=ap, nombre=no, tipo_documento=TipoDocumento.DNI, nro_documento=dni, email=f"{no.lower()}@mail.com"))
+        db.add(Candidato(nro_candidato=nro, apellido=ap, nombre=no, tipo_documento=TipoDocumento.DNI, nro_documento=dni, email=_email(no, ap)))
     db.flush()
 
 

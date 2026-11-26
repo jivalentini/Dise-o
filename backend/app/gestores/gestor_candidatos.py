@@ -14,6 +14,7 @@ def a_candidato_dto(c: Candidato) -> CandidatoDTO:
         nombre=c.nombre,
         tipo_documento=c.tipo_documento.value,
         nro_documento=c.nro_documento,
+        email=c.email,
     )
 
 

@@ -15,6 +15,7 @@ def a_puesto_dto(p: Puesto) -> PuestoDTO:
         codigo=p.codigo,
         nombre=p.nombre,
         empresa=p.empresa,
+        descripcion=p.descripcion,
         caracteristicas=[
             CaracteristicaPuestoDTO(
                 competencia_id=c.competencia_id, competencia=c.competencia.nombre, ponderacion_minima=c.ponderacion_minima

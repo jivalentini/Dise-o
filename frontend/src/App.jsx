@@ -32,20 +32,13 @@ export default function App() {
   const Actual = PANTALLAS[pantalla] || Menu
   return (
     <div className="app">
-      <header className="barra">
-        <button className="marca" onClick={() => usuario.perfil === 'CONSULTOR' && setPantalla('menu')}>
-          Capit@l <strong>Humano</strong>
-        </button>
-        <div className="barra-usuario">
-          <span>{usuario.perfil === 'CONSULTOR' ? 'Consultor' : 'Candidato'} · {usuario.nombre}</span>
-          <button className="btn btn-claro" onClick={salir}>Cerrar sesión</button>
-        </div>
-      </header>
-      <main className="contenido">
-        {usuario.perfil === 'CANDIDATO'
-          ? <Cuestionario onSalir={salir} />
-          : <Actual irA={setPantalla} volver={() => setPantalla('menu')} />}
-      </main>
+      <div className="sesion">
+        <span>{usuario.perfil === 'CONSULTOR' ? 'Consultor' : 'Candidato'}: {usuario.nombre}</span>
+        <button onClick={salir}>Cerrar sesión</button>
+      </div>
+      {usuario.perfil === 'CANDIDATO'
+        ? <Cuestionario onSalir={salir} />
+        : <Actual irA={setPantalla} volver={() => setPantalla('menu')} />}
     </div>
   )
 }
